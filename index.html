@@ -84,7 +84,7 @@ body.touch .sl{width:42px;height:36px;line-height:36px;font-size:16px}
 <div class="scr" id="tuto"><div class="box"><h2>Tutoriel</h2><ul style="padding-left:18px">
  <li><b>ZQSD / WASD</b> (ou flèches) : se déplacer</li><li><b>Souris</b> ou pavé tactile : viser — <b>clic gauche</b> maintenu, ou touches <b>F</b> / <b>M</b> / <b>Entrée</b> maintenues : tirer</li>
  <li><b>R</b> : recharger — <b>1-5</b>, molette, ou la rangée du haut <b>&amp; é &quot; ' (</b> (sans Maj) : changer d'arme</li><li><b>E</b> : utiliser une trousse de soin — <b>B</b> : boutique — <b>Échap</b> : pause</li>
- <li><b>Mobile</b> : joystick gauche = se déplacer ; joystick droit = viser (un trait montre la direction), on tire en le maintenant (ou en le relâchant : voir Options) ; un tap rapide sur la zone de droite = tir automatique sur le zombie le plus proche. Boutons : 💨 esquive, 🔄 recharger, 💊 soin, 🔫 arme suivante, ⏸ pause ; touchez les numéros d'arme pour en changer.</li>
+ <li><b>Mobile</b> : joystick gauche = se déplacer ; joystick droit = viser (un trait montre la direction), on tire en le maintenant (ou en le relâchant : voir Options) ; il faut viser pour tirer, un simple appui ne tire pas. Boutons : 💨 esquive, 🔄 recharger, 💊 soin, 🔫 arme suivante, ⏸ pause ; touchez les numéros d'arme pour en changer.</li>
  <li><b>Espace</b> : esquive rapide (courte invulnérabilité, temps de récupération affiché sous l'arme). Elle suit votre direction de déplacement, ou votre visée si vous êtes immobile.</li>
  <li>Zombies : 🟢 normal, 🟡 rapide, 🟣 tank, 🟠 explosif (explose au contact, ou quand on le tue !), 🔴 boss toutes les 5 vagues.</li>
  <li>Ramassez munitions, soins, 💰 et 🔧. Achetez et améliorez vos armes en boutique. Cachez-vous derrière murs, voitures et caisses.</li>
@@ -556,9 +556,9 @@ const G={mode:'survie',map:'rural',cur:'survie'}; // mode choisi, carte active, 
 const NET={welcomed:false,role:'solo',started:false,peer:null,conn:null,code:'',cl:[],evq:[],eid:0,seq:0,now:0,acc:{snap:0,inp:0,cmd:0,ping:0},lobbyMode:'survie',myId:0,name:'',cmds:[],cid:0,ackE:0,lastSn:-1,lastRx:0,rtt:0,lobby:[],tmc:'',lastHit:0};
 const KI={n:0,f:1,t:2,e:3,b:4},KS=['n','f','t','e','b'],KD={m:0,a:1,h:2,p:3},KDS=['m','a','h','p'],PCOL=['#2a6ad0','#d0452a','#2aa84a','#c9a227'];
 const cam={x:0,y:0},M={x:0,y:0,d:0},K={},gh=new Int32Array(ZG*ZG),gn=new Int32Array(1200);
-// Contrôles tactiles (joysticks virtuels) : mv = déplacement (-1..1), aim = visée, ang = dernier angle de visée, autoT/shotT = tir auto-visé / tir au relâchement
-const TOUCH={on:false,aimMode:false,ms:null,as:null,mv:{x:0,y:0},aim:{on:false,mag:0},ang:0,autoT:0,shotT:0,R:62};
-const touchFire=()=>(opt.tfire!='release'&&TOUCH.aim.on&&TOUCH.aim.mag>=.25)||TOUCH.autoT>0||TOUCH.shotT>0;
+// Contrôles tactiles (joysticks virtuels) : mv = déplacement (-1..1), aim = visée, ang = dernier angle de visée, shotT = tir au relâchement
+const TOUCH={on:false,aimMode:false,ms:null,as:null,mv:{x:0,y:0},aim:{on:false,mag:0},ang:0,shotT:0,R:62};
+const touchFire=()=>(opt.tfire!='release'&&TOUCH.aim.on&&TOUCH.aim.mag>=.25)||TOUCH.shotT>0;
 const firing=()=>!!(M.d||K.f||K.m||K.enter||touchFire()); // tir : clic gauche, touches F / M / Entrée, ou joystick de visée
 const xpNeedP=p=>30+p.lvl*p.lvl*9,xpNeed=()=>xpNeedP(P),live=p=>!p.dead&&!p.gone;
 function as(p,fn){const o=P;P=p;try{return fn()}finally{P=o}}
@@ -1058,7 +1058,7 @@ function netTick(dt){if(NET.role=='solo')return;NET.now+=dt;
 
 /* ========== Contrôles tactiles : joysticks virtuels (système Brawl Stars) ==========
    Gauche : déplacement (joystick flottant, vitesse proportionnelle). Droite : visée, avec un trait visible dans la direction visée ;
-   on tire en maintenant le joystick (ou au relâchement, option). Un tap rapide sur la zone de droite = tir auto-visé sur le zombie le plus proche. */
+   on tire en maintenant le joystick (ou au relâchement, option) : il faut viser pour tirer, un simple appui ne tire pas. */
 function setTouch(on){TOUCH.on=!!on;TOUCH.aimMode=!!on;document.body.classList.toggle('touch',!!on);if(!on)touchReset();const c=$('tcheck');if(c)c.checked=!!on}
 function touchReset(){TOUCH.ms=TOUCH.as=null;TOUCH.mv.x=TOUCH.mv.y=0;TOUCH.aim.on=false;TOUCH.aim.mag=0}
 const stickRead=s=>{const dx=s.x-s.ox,dy=s.y-s.oy,l=Math.hypot(dx,dy);return{l,m:Math.min(1,l/TOUCH.R),ux:l?dx/l:0,uy:l?dy/l:0}};
@@ -1068,31 +1068,22 @@ function touchUpdate(){const m=TOUCH.ms;
 // Angle de visée du joueur local : souris/pavé tactile, ou joystick (visée > tir auto > dernière visée > direction de déplacement)
 function aimAngle(p){if(!TOUCH.aimMode)return Math.atan2(M.y+cam.y-p.y,M.x+cam.x-p.x);
  if(TOUCH.aim.on)return TOUCH.ang;
- if(TOUCH.autoT>0){let b=null,bd=900;for(const z of Z){if(z.dead)continue;const d=Math.hypot(z.x-p.x,z.y-p.y);if(d<bd){bd=d;b=z}}if(b)TOUCH.ang=Math.atan2(b.y-p.y,b.x-p.x);return TOUCH.ang}
  if(TOUCH.shotT>0)return TOUCH.ang;
  if(Math.hypot(TOUCH.mv.x,TOUCH.mv.y)>.2)TOUCH.ang=Math.atan2(TOUCH.mv.y,TOUCH.mv.x);
  return TOUCH.ang}
 function onTS(e){e.preventDefault();if(!TOUCH.on)setTouch(true);TOUCH.aimMode=true;if(mode!='play')return;
- for(const t of e.changedTouches){const st={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY,t0:Date.now()};
+ for(const t of e.changedTouches){const st={id:t.identifier,ox:t.clientX,oy:t.clientY,x:t.clientX,y:t.clientY};
   if(t.clientX<VW*.5){if(!TOUCH.ms)TOUCH.ms=st}else if(!TOUCH.as)TOUCH.as=st}
  touchUpdate()}
 function onTM(e){e.preventDefault();for(const t of e.changedTouches){for(const s of[TOUCH.ms,TOUCH.as])if(s&&s.id===t.identifier){s.x=t.clientX;s.y=t.clientY}}touchUpdate()}
 function onTE(e){e.preventDefault();for(const t of e.changedTouches){
   if(TOUCH.ms&&TOUCH.ms.id===t.identifier)TOUCH.ms=null;
-  const a=TOUCH.as;if(a&&a.id===t.identifier){const quick=Date.now()-a.t0<260&&Math.hypot(a.x-a.ox,a.y-a.oy)<16;
-   if(quick)TOUCH.autoT=.4;else if(opt.tfire=='release'&&TOUCH.aim.on&&TOUCH.aim.mag>=.25)TOUCH.shotT=.1;
-   TOUCH.as=null}}
+  const a=TOUCH.as;if(a&&a.id===t.identifier){if(opt.tfire=='release'&&TOUCH.aim.on&&TOUCH.aim.mag>=.25)TOUCH.shotT=.1;TOUCH.as=null}}
  touchUpdate()}
 function mouseSeen(e){if(TOUCH.aimMode&&!(e.sourceCapabilities&&e.sourceCapabilities.firesTouchEvents)&&typeof matchMedia=='function'&&matchMedia('(pointer:fine)').matches)TOUCH.aimMode=false}
-// Trait de visée (monde) : part du joueur, longueur = portée de l'arme (plafonnée), cône pour le fusil à pompe
-function drawAimLine(){if(!TOUCH.aimMode||mode!='play'||ME.dead||!(TOUCH.aim.on||TOUCH.autoT>0))return;
- const w=WP[ME.wi],a=ME.ang,len=clamp(w.rng,260,620),c=Math.cos(a),sn=Math.sin(a),x0=ME.x+c*(ME.r+6),y0=ME.y+sn*(ME.r+6),x1=ME.x+c*len,y1=ME.y+sn*len;
- const g=ctx.createLinearGradient(x0,y0,x1,y1);g.addColorStop(0,'rgba(255,240,140,.95)');g.addColorStop(1,'rgba(255,240,140,.18)');
- ctx.save();ctx.lineCap='round';
- if(w.spr>=.1){ctx.strokeStyle='rgba(255,240,140,.3)';ctx.lineWidth=2;for(const s of[-1,1]){ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(ME.x+Math.cos(a+s*w.spr)*len,ME.y+Math.sin(a+s*w.spr)*len);ctx.stroke()}}
- ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=8;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
- ctx.strokeStyle=g;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x0,y0);ctx.lineTo(x1,y1);ctx.stroke();
- ctx.fillStyle='rgba(255,240,140,.95)';ctx.beginPath();ctx.moveTo(x1+c*8,y1+sn*8);ctx.lineTo(x1-Math.cos(a-.5)*12,y1-Math.sin(a-.5)*12);ctx.lineTo(x1-Math.cos(a+.5)*12,y1-Math.sin(a+.5)*12);ctx.closePath();ctx.fill();ctx.restore()}
+// Trait de visée (monde) : simple rectangle blanc de 200 px sur 8 px, qui part du bord du joueur dans la direction visée (sans pointe)
+function drawAimLine(){if(!TOUCH.aimMode||mode!='play'||ME.dead||!TOUCH.aim.on)return;
+ ctx.save();ctx.translate(ME.x,ME.y);ctx.rotate(ME.ang);ctx.fillStyle='#fff';ctx.fillRect(ME.r+6,-4,200,8);ctx.restore()}
 // Joysticks (écran) : fantômes discrets au repos, base + bouton à l'endroit touché
 function drawTouch(){if(!TOUCH.on||mode!='play')return;const R=TOUCH.R;ctx.save();
  const stick=(s,gx,gy,col)=>{const ox=s?s.ox:gx,oy=s?s.oy:gy;ctx.globalAlpha=s?.6:.22;ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.fillStyle='rgba(255,255,255,.1)';ctx.beginPath();ctx.arc(ox,oy,R,0,7);ctx.fill();ctx.stroke();
@@ -1241,6 +1232,6 @@ addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{if(mode!='play')return;const d=e.deltaY>0?1:-1;let i=P.wi;do i=(i+d+5)%5;while(!P.ws[i].have);sel(i)},{passive:true});
 let last=0;function loop(t){requestAnimationFrame(loop);const dt=Math.min(.05,(t-last)/1000||0);last=t;frame(dt);draw();hudUpdate()}
 // Une image : solo/hôte = simulation complète ; client = déplacement local + interpolation ; puis réseau
-function frame(dt){if(TOUCH.autoT>0)TOUCH.autoT-=dt;if(TOUCH.shotT>0)TOUCH.shotT-=dt;if(NET.role=='client'){if(NET.started&&mode!='over')clientTick(dt)}else if(simOn())update(dt);netTick(dt)}
+function frame(dt){if(TOUCH.shotT>0)TOUCH.shotT-=dt;if(NET.role=='client'){if(NET.started&&mode!='over')clientTick(dt)}else if(simOn())update(dt);netTick(dt)}
 initNetUI();initTouch();reset();requestAnimationFrame(loop);
 </script></body></html>
